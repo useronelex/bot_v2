@@ -25,6 +25,7 @@ logger = logging.getLogger("powercut")
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "")
 CHAT_ID = int(os.environ.get("POWERCUT_CHAT_ID"))
 ADMIN_USER_ID = int(os.environ.get("ADMIN_USER_ID") or "0")
+ADMIN_QUEUE = "2.1"  # зміни графіка цієї черги дублюються адміну в особисті
 CHANNEL = os.environ.get("POWERCUT_CHANNEL", "pat_cherkasyoblenergo")
 # Бот парсить УСІ черги (для сторінки), а в групи й користувачам (сповіщення, /graph) виводить лише ці.
 # Змінити можна тут або змінною POWERCUT_QUEUES на Render, напр.: 1.1,2.1,3.1,4.2
@@ -501,6 +502,7 @@ async def _process(bot: Bot, texts: list[str], state: dict, today: date, now_min
             continue
         key = d.isoformat()
         old = schedules.get(key)
+        admin_msg = None
 
         if old is None:
             if first_run and not NOTIFY_ON_FIRST_RUN:
@@ -513,6 +515,8 @@ async def _process(bot: Bot, texts: list[str], state: dict, today: date, now_min
                 dirty = True
                 continue
             msg = fmt_new(d, shown)
+            if ADMIN_QUEUE in shown:
+                admin_msg = fmt_new(d, {ADMIN_QUEUE: shown[ADMIN_QUEUE]})
         else:
             diff = [
                 q for q in QUEUES
@@ -529,8 +533,12 @@ async def _process(bot: Bot, texts: list[str], state: dict, today: date, now_min
             old_show = {q: _not_past(old.get(q), d, today, now_min) for q in names}
             new_show = {q: _not_past(queues.get(q, old.get(q)), d, today, now_min) for q in names}
             msg = fmt_changed(d, old_show, new_show, diff)
+            if ADMIN_QUEUE in diff:
+                admin_msg = fmt_changed(d, {ADMIN_QUEUE: old_show.get(ADMIN_QUEUE)}, {ADMIN_QUEUE: new_show.get(ADMIN_QUEUE)}, [ADMIN_QUEUE])
 
         if await _send(bot, CHAT_ID, msg, _page_markup(CHAT_ID > 0)):
+            if admin_msg and ADMIN_USER_ID and ADMIN_USER_ID != CHAT_ID:
+                await _send(bot, ADMIN_USER_ID, admin_msg)
             logger.info(f"Надіслано сповіщення про графік на {key}")
             schedules[key] = {**(old or {}), **queues}
             dirty = True

@@ -555,7 +555,7 @@ async def _process(bot: Bot, texts: list[str], state: dict, today: date, now_min
 # ──────────────────────────────────────────
 # КОМАНДА /graph (тільки адмін)
 # ──────────────────────────────────────────
-async def current_schedules_text() -> str:
+async def current_schedules_text(only_queue: str | None = None) -> str:
     """Поточні графіки (на сьогодні й далі) одним текстом. Бере кеш парсера або свіжу вичитку."""
     texts = _cache["texts"] if time.time() - _cache["ts"] <= CACHE_MAX_AGE else None
     if texts is None:
@@ -566,11 +566,11 @@ async def current_schedules_text() -> str:
     today = _now_kyiv().date()
     current = {}
     for d, qs in build_current(texts, today).items():
-        shown = {q: iv for q, iv in qs.items() if q in QUEUES}
+        shown = {q: iv for q, iv in qs.items() if q in QUEUES and (only_queue is None or q == only_queue)}
         if d >= today and shown:
             current[d] = shown
     if not current:
-        return "Актуальних графіків для черг " + ", ".join(QUEUES) + " у каналі не знайдено."
+        return "Актуальних графіків для черг " + ", ".join((only_queue,) if only_queue else QUEUES) + " у каналі не знайдено."
     return "\n\n".join(fmt_new(d, q, "📋 Поточний графік на") for d, q in sorted(current.items()))
 
 
@@ -604,7 +604,7 @@ async def cmd_graph(update, context) -> None:
         return  # захист від спаму: мовчки ігноруємо
     _last_graph[chat_id] = now
     try:
-        text = await current_schedules_text()
+        text = await current_schedules_text(ADMIN_QUEUE if ADMIN_USER_ID and chat_id == ADMIN_USER_ID else None)
     except Exception as e:
         logger.error(f"/graph: {e}")
         await _notice(context.bot, chat_id, "Не вдалося отримати графік, спробуйте за хвилину.")

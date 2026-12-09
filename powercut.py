@@ -136,14 +136,58 @@ _sent: dict[int, deque] = defaultdict(lambda: deque(maxlen=200))
 _extra_registries: list = []
 
 
+# стек повідомлень зберігаємо на диск (том /data), щоб /del і /clean працювали після редеплою
+SENT_PATH = os.path.join(os.path.dirname(STATE_PATH) or ".", "sent_messages.json")
+_last_sent_dump = ""
+
+
+def _load_sent_file() -> dict:
+    try:
+        with open(SENT_PATH, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+_saved_sent = _load_sent_file()
+
+
+def _restore(registry: dict, idx: int) -> None:
+    for cid, ids in _saved_sent.get(str(idx), {}).items():
+        registry.setdefault(int(cid), deque(maxlen=200)).extend(ids)
+
+
+def _save_sent() -> None:
+    """Зберегти стеки повідомлень (свій + підключені), лише якщо щось змінилось."""
+    global _last_sent_dump
+    try:
+        data = {str(i): {str(c): list(dq) for c, dq in list(reg.items())}
+                for i, reg in enumerate([_sent, *_extra_registries])}
+        dump = json.dumps(data, ensure_ascii=False)
+        if dump == _last_sent_dump:
+            return
+        tmp = SENT_PATH + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(dump)
+        os.replace(tmp, SENT_PATH)
+        _last_sent_dump = dump
+    except Exception as e:
+        logger.warning(f"Не вдалося зберегти стек повідомлень: {e}")
+
+
+_restore(_sent, 0)
+
+
 def _record(chat_id: int, message_id: int) -> None:
     _sent[chat_id].append(message_id)
+    _save_sent()
 
 
 def add_registry(registry: dict) -> None:
     """Підключити чужий облік повідомлень бота ({chat_id: deque[message_id]}), напр. bot._sent_messages."""
     if registry not in _extra_registries:
         _extra_registries.append(registry)
+        _restore(registry, len(_extra_registries))
 
 
 class _RateLimited(Exception):
@@ -709,6 +753,7 @@ async def _monitor(bot: Bot) -> None:
     async with httpx.AsyncClient(headers=headers, timeout=15, follow_redirects=True) as client:
         while True:
             delay = POLL_INTERVAL * random.uniform(0.8, 1.2)
+            _save_sent()  # підхоплює і відео з bot.py, які пишуть у свій реєстр напряму
             try:
                 msgs = await _fetch_messages(client)
                 texts = [t for t, _ in msgs]

@@ -13,6 +13,7 @@ from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 
 import httpx
+import stats
 from bs4 import BeautifulSoup
 from telegram import Bot, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from telegram.error import RetryAfter
@@ -641,6 +642,7 @@ async def cmd_graph(update, context) -> None:
     if not msg:
         return
     chat_id = msg.chat_id
+    stats.track(update.effective_user, "graph")
     await _delete_quietly(msg)
 
     now = time.time()
@@ -665,6 +667,7 @@ async def cmd_del(update, context) -> None:
     if not msg:
         return
     chat_id = msg.chat_id
+    stats.track(update.effective_user, "del")
     await _delete_quietly(msg)
 
     registries = [_sent, *_extra_registries]
@@ -708,6 +711,7 @@ async def cmd_web(update, context) -> None:
     if not msg:
         return
     chat_id = msg.chat_id
+    stats.track(update.effective_user, "web")
     chat = update.effective_chat
     await _delete_quietly(msg)
 

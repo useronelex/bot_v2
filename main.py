@@ -10,7 +10,7 @@ from flask import Flask, request, jsonify, send_file
 from telegram import Update
 from telegram.ext import CommandHandler
 from bot import create_application, BOT_TOKEN, WEBHOOK_URL, _sent_messages
-import powercut 
+import powercut  # ← НОВЕ: незалежний моніторинг відключень
 import stats
 
 logging.basicConfig(
@@ -26,7 +26,6 @@ app = Flask(__name__)
 telegram_app = create_application()
 telegram_app.add_handler(CommandHandler("graph", powercut.cmd_graph))  # ← НОВЕ: /graph (для всіх)
 telegram_app.add_handler(CommandHandler("del", powercut.cmd_del))      # ← НОВЕ: /del (видалити останнє повідомлення бота)
-telegram_app.add_handler(CommandHandler("web", powercut.cmd_web))      # ← НОВЕ: /web (відкрити сторінку з графіком)
 telegram_app.add_handler(CommandHandler("stats", stats.cmd_stats))      # /stats (лише адмін)
 powercut.add_registry(_sent_messages)                                  # ← НОВЕ: /del бачить і відео з bot.py
 loop = None
@@ -150,19 +149,6 @@ def initialize_bot():
         async def _init():
             await telegram_app.initialize()
             await telegram_app.start()
-            from telegram import BotCommand, BotCommandScopeChat
-            if stats.ADMIN_USER_ID:
-                await telegram_app.bot.set_my_commands(
-                    [
-                        BotCommand("graph", "Поточний графік"),
-                        BotCommand("web", "Сторінка з графіком"),
-                        BotCommand("del", "Видалити останнє повідомлення"),
-                        BotCommand("stats", "Статистика"),
-                        BotCommand("chats", "Чати зі збереженими повідомленнями"),
-                        BotCommand("clean", "Очистити повідомлення бота"),
-                    ],
-                    scope=BotCommandScopeChat(chat_id=stats.ADMIN_USER_ID),
-                )
         run_async(_init())
         logger.info("Bot initialized successfully")
     except Exception as e:

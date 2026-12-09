@@ -39,7 +39,6 @@ NOTIFY_ON_FIRST_RUN = os.environ.get("POWERCUT_NOTIFY_FIRST_RUN", "0") == "1"
 PAGE_URL = os.environ.get("POWERCUT_PAGE_URL", "").strip()  # без значення за замовчуванням: порожньо = кнопки/команди сторінки вимкнені
 MINIAPP_URL = os.environ.get("POWERCUT_MINIAPP_URL", "")  # https://t.me/<бот>/<короткa_назва> — для кнопки в групах
 BUTTON_ENABLED = os.environ.get("POWERCUT_BUTTON", "1") == "1"  # кнопка "Відкрити графік" під повідомленнями з графіком
-PAGE_MSG_TTL = int(os.environ.get("POWERCUT_PAGE_TTL") or "60")  # через скільки сек. прибрати повідомлення з кнопкою (0 = не прибирати)
 ALERT_MAX_AGE = 36 * 3600  # про нерозпізнані пости сповіщаємо лише якщо вони свіжіші за цей вік (сек)
 ALERT_AFTER_SEC = 300  # якщо канал недоступний стільки часів поспіль — сповістити адміна
 
@@ -694,46 +693,6 @@ async def cmd_del(update, context) -> None:
     await _notice(context.bot, chat_id, "Немає повідомлень бота для видалення.")
 
 
-_bg_tasks: set = set()
-
-
-async def _delete_later(bot, chat_id: int, message_id: int, ttl: float) -> None:
-    await asyncio.sleep(ttl)
-    try:
-        await bot.delete_message(chat_id=chat_id, message_id=message_id)
-    except Exception:
-        pass
-
-
-async def cmd_web(update, context) -> None:
-    """/web — команду видаляємо, натомість кидаємо кнопку, що відкриває сторінку у вбудованому браузері."""
-    msg = update.effective_message
-    if not msg:
-        return
-    chat_id = msg.chat_id
-    stats.track(update.effective_user, "web")
-    chat = update.effective_chat
-    await _delete_quietly(msg)
-
-    if not (PAGE_URL or MINIAPP_URL):
-        await _notice(context.bot, chat_id, "Сторінка графіка не налаштована (змінна POWERCUT_PAGE_URL).")
-        return
-    label = "📊 Відкрити графік"
-    if chat is not None and chat.type == "private" and PAGE_URL:
-        button = InlineKeyboardButton(label, web_app=WebAppInfo(url=PAGE_URL))  # міні-застосунок у приваті
-    else:
-        # у групах web_app-кнопки Telegram не дозволяє; пряме посилання на міні-застосунок відкриє його як застосунок
-        button = InlineKeyboardButton(label, url=MINIAPP_URL or PAGE_URL)
-    sent = await context.bot.send_message(
-        chat_id=chat_id, text="⚡ Графік відключень", reply_markup=InlineKeyboardMarkup([[button]])
-    )
-    _record(chat_id, sent.message_id)
-    if PAGE_MSG_TTL > 0:  # у фоні, щоб не тримати вебхук відкритим
-        task = asyncio.create_task(_delete_later(context.bot, chat_id, sent.message_id, PAGE_MSG_TTL))
-        _bg_tasks.add(task)
-        task.add_done_callback(_bg_tasks.discard)
-
-
 # ──────────────────────────────────────────
 # ГОЛОВНИЙ ЦИКЛ
 # ──────────────────────────────────────────
@@ -952,7 +911,7 @@ def status() -> dict:
         "last_ok_sec_ago": round(time.time() - _status["last_ok"]) if _status["last_ok"] else None,
         "last_error": _status["last_error"],
         "restarts": _status["restarts"],
-        "miniapp_url": MINIAPP_URL or None,  # якщо None — кнопка /web у групі веде на звичайний сайт
+        "miniapp_url": MINIAPP_URL or None,  # якщо None — кнопка в групі веде на звичайний сайт
     }
 
 

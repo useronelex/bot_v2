@@ -538,7 +538,7 @@ async def _process(bot: Bot, texts: list[str], state: dict, today: date, now_min
 
         if await _send(bot, CHAT_ID, msg, _page_markup(CHAT_ID > 0)):
             if admin_msg and ADMIN_USER_ID and ADMIN_USER_ID != CHAT_ID:
-                await _send(bot, ADMIN_USER_ID, admin_msg)
+                await _send(bot, ADMIN_USER_ID, admin_msg, _page_markup(True))
             logger.info(f"Надіслано сповіщення про графік на {key}")
             schedules[key] = {**(old or {}), **queues}
             dirty = True

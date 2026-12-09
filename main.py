@@ -10,7 +10,8 @@ from flask import Flask, request, jsonify, send_file
 from telegram import Update
 from telegram.ext import CommandHandler
 from bot import create_application, BOT_TOKEN, WEBHOOK_URL, _sent_messages
-import powercut  # ← НОВЕ: незалежний моніторинг відключень
+import powercut 
+import stats
 
 logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
@@ -26,6 +27,7 @@ telegram_app = create_application()
 telegram_app.add_handler(CommandHandler("graph", powercut.cmd_graph))  # ← НОВЕ: /graph (для всіх)
 telegram_app.add_handler(CommandHandler("del", powercut.cmd_del))      # ← НОВЕ: /del (видалити останнє повідомлення бота)
 telegram_app.add_handler(CommandHandler("web", powercut.cmd_web))      # ← НОВЕ: /web (відкрити сторінку з графіком)
+telegram_app.add_handler(CommandHandler("stats", stats.cmd_stats))      # /stats (лише адмін)
 powercut.add_registry(_sent_messages)                                  # ← НОВЕ: /del бачить і відео з bot.py
 loop = None
 

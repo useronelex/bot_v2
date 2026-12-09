@@ -13,6 +13,8 @@ from telegram import Update
 from telegram.error import BadRequest, Forbidden, NetworkError
 from telegram.ext import Application, MessageHandler, CommandHandler, filters, ContextTypes
 
+import stats
+
 logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     level=logging.INFO
@@ -360,6 +362,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
                         )
                     _sent_messages[message.chat_id].append(sent_msg.message_id)
                     logger.info(f"Sent {size_mb:.1f}MB (attempt {attempt+1})")
+                    stats.track(message.from_user, platform)
                     sent = True
                     break
                 except Exception as e:

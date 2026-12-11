@@ -13,6 +13,7 @@ services:
       POWERCUT_PAGE_URL: ${POWERCUT_PAGE_URL}
       POWERCUT_MINIAPP_URL: ${POWERCUT_MINIAPP_URL}
       INSTAGRAM_COOKIES: ${INSTAGRAM_COOKIES}
+      TIKTOK_COOKIES: ${TIKTOK_COOKIES}
     volumes:
       - bot_data:/data
     ports:

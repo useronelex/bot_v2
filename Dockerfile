@@ -13,4 +13,5 @@ ENV PYTHONUNBUFFERED=1 \
     PORT=10000 \
     POWERCUT_STATE_PATH=/data/powercut_state.json
 
-CMD ["python", "main.py"]
+#CMD ["python", "main.py"]
+CMD ["sh", "-c", "pip install --no-cache-dir -U yt-dlp; exec python main.py"]
